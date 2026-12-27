@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jobsheet Arduino Mega - Tombol, LCD Non-I2C & LED</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px 16px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 14px;
+    }
+    textarea { min-height: 120px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.success { background: var(--accent-2); color: #052e16; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 12px; font-size: 14px; }
+    .msg.err { color: #fca5a5; }
+    .msg.ok { color: #86efac; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border: 1px solid var(--border); padding: 9px 10px; text-align: left; }
+    th { background: #0f172a; }
+    .check-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+    .check-item input { width: auto; margin-top: 4px; }
+    .hidden { display: none; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    pre {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      padding: 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- GERBANG MASUK SISWA -->
+    <section id="loginCard" class="card">
+      <div class="badge">PORTAL JOBSHEET PRAKTIKUM</div>
+      <h1>Arduino Mega: Tombol, LCD Non-I2C & LED</h1>
+      <p style="color: var(--muted);">
+        Masukkan token akses dari guru, NIS/NISN, nama lengkap, dan pilih kelas untuk membuka jobsheet.
+      </p>
+      <form id="loginForm">
+        <div class="grid-2">
+          <div>
+            <label for="tokenInput">Token Akses</label>
+            <input type="password" id="tokenInput" placeholder="Masukkan token" required />
+          </div>
+          <div>
+            <label for="nisnInput">NIS / NISN</label>
+            <input type="text" id="nisnInput" placeholder="Contoh: 1234567890" required />
+          </div>
+          <div>
+            <label for="namaInput">Nama Lengkap</label>
+            <input type="text" id="namaInput" placeholder="Nama sesuai absen" required />
+          </div>
+          <div>
+            <label for="kelasInput">Kelas</label>
+            <select id="kelasInput" required>
+              <option value="">-- Pilih Kelas --</option>
+              <option value="XI TM 1">XI TM 1</option>
+              <option value="XI TM 2">XI TM 2</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top: 16px;">
+          <button type="submit">Masuk ke Jobsheet</button>
+        </div>
+        <div id="loginMsg" class="msg err"></div>
+      </form>
+    </section>
+
+    <!-- KONTEN JOBSHEET -->
+    <main id="jobsheetApp" class="hidden">
+      <div class="card topbar">
+        <div>
+          <div class="badge">SESI AKTIF</div>
+          <h2 id="studentInfo" style="margin-bottom: 4px;"></h2>
+          <div id="studentMeta" style="color: var(--muted); font-size: 14px;"></div>
+        </div>
+        <button type="button" id="logoutBtn" style="background: #334155; color: var(--text);">Keluar</button>
+      </div>
+
+      <div class="card">
+        <h2>A. Tujuan & Wiring Referensi (LCD 16x2 Non-I2C)</h2>
+        <p style="color: var(--muted);">
+          Pastikan menggunakan resistor 220&Omega; pada LED dan potensiometer 10k&Omega; untuk kontras pin VO LCD.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Komponen</th>
+              <th>Pin Komponen</th>
+              <th>Pin Arduino Mega</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>LCD 16x2</td><td>RS, E, D4, D5, D6, D7</td><td>12, 11, 5, 4, 3, 2</td></tr>
+            <tr><td>Push Button</td><td>Satu kaki (INPUT_PULLUP)</td><td>Pin 8 (ke GND)</td></tr>
+            <tr><td>LED Indikator</td><td>Anoda (via resistor 220&Omega;)</td><td>Pin 9 (Katoda ke GND)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>B. Kode Rujukan Arduino</h2>
+        <pre><code>#include &lt;LiquidCrystal.h&gt;
+
+LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
+const int btnPin = 8;
+const int ledPin = 9;
+int counter = 0;
+int lastBtn = HIGH;
+
+void setup() {
+  pinMode(btnPin, INPUT_PULLUP);
+  pinMode(ledPin, OUTPUT);
+  lcd.begin(16, 2);
+  lcd.print("Siap Praktikum");
+}
+
+void loop() {
+  int reading = digitalRead(btnPin);
+  if (lastBtn == HIGH &amp;&amp; reading == LOW) {
+    counter++;
+    digitalWrite(ledPin, !digitalRead(ledPin));
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("Tekan: ");
+    lcd.print(counter);
+    lcd.setCursor(0, 1);
+    lcd.print(digitalRead(ledPin) ? "LED: ON" : "LED: OFF");
+    delay(200);
+  }
+  lastBtn = reading;
+}</code></pre>
+      </div>
+
+      <div class="card">
+        <h2>C. Checklist Langkah Kerja</h2>
+        <label class="check-item"><input type="checkbox" class="chk" value="Rangkaian LCD Non-I2C terpasang benar" /> Rangkaian LCD 16x2 non-I2C (RS, E, D4-D7) terpasang sesuai wiring.</label>
+        <label class="check-item"><input type="checkbox" class="chk" value="Tombol INPUT_PULLUP & LED berfungsi" /> Tombol (INPUT_PULLUP) dan LED + resistor terpasang dan berfungsi.</label>
+        <label class="check-item"><input type="checkbox" class="chk" value="Upload & verifikasi LCD berhasil" /> Sketch berhasil di-compile dan di-upload ke Arduino Mega, teks tampil di LCD.</label>
+      </div>
+
+      <div class="card">
+        <h2>D. Lembar Kerja & Pengiriman Otomatis ke Spreadsheet</h2>
+        <form id="submitForm">
+          <div style="margin-bottom: 14px;">
+            <label for="analisisInput">Analisis Hasil Praktikum (apa yang terjadi saat tombol ditekan?)</label>
+            <textarea id="analisisInput" placeholder="Tuliskan hasil pengamatan LCD dan LED..." required></textarea>
+          </div>
+          <div style="margin-bottom: 16px;">
+            <label for="kodeInput">Salin Kode Arduino yang Anda Modifikasi</label>
+            <textarea id="kodeInput" placeholder="Tempelkan kode .ino Anda di sini..." required></textarea>
+          </div>
+          <button type="submit" id="submitBtn" class="success">Kirim Hasil ke Spreadsheet</button>
+          <div id="submitMsg" class="msg"></div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxeU3odv-rssfnPgRtA4XjCJQbccAYIlJqqbYQIeDV9HRP7-2CYJHe0ppheLwzsayhD/exec";
+    const REQUIRED_TOKEN = "KTM1-X974";
+
+    let sessionData = null;
+
+    const loginCard = document.getElementById("loginCard");
+    const jobsheetApp = document.getElementById("jobsheetApp");
+    const loginForm = document.getElementById("loginForm");
+    const loginMsg = document.getElementById("loginMsg");
+
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const token = document.getElementById("tokenInput").value.trim();
+      const nisn = document.getElementById("nisnInput").value.trim();
+      const nama = document.getElementById("namaInput").value.trim();
+      const kelas = document.getElementById("kelasInput").value;
+
+      if (token !== REQUIRED_TOKEN) {
+        loginMsg.textContent = "Token salah. Silakan hubungi guru.";
+        return;
+      }
+
+      loginMsg.textContent = "";
+      sessionData = { token, nisn, nama, kelas };
+
+      document.getElementById("studentInfo").textContent = nama;
+      document.getElementById("studentMeta").textContent = `NIS/NISN: ${nisn} • Kelas: ${kelas}`;
+
+      loginCard.classList.add("hidden");
+      jobsheetApp.classList.remove("hidden");
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      sessionData = null;
+      loginForm.reset();
+      jobsheetApp.classList.add("hidden");
+      loginCard.classList.remove("hidden");
+    });
+
+    const submitForm = document.getElementById("submitForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const submitMsg = document.getElementById("submitMsg");
+
+    submitForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sessionData) return;
+
+      const checked = Array.from(document.querySelectorAll(".chk:checked")).map(el => el.value);
+      const totalChk = document.querySelectorAll(".chk").length;
+
+      const payload = {
+        token: sessionData.token,
+        nisn: sessionData.nisn,
+        nama: sessionData.nama,
+        kelas: sessionData.kelas,
+        checklistSummary: `${checked.length}/${totalChk} - ${checked.join("; ")}`,
+        analisis: document.getElementById("analisisInput").value.trim(),
+        kodeArduino: document.getElementById("kodeInput").value.trim()
+      };
+
+      submitBtn.disabled = true;
+      submitMsg.className = "msg";
+      submitMsg.textContent = "Mengirim hasil ke Spreadsheet...";
+
+      try {
+        await fetch(GAS_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        submitMsg.className = "msg ok";
+        submitMsg.textContent = "Hasil pekerjaan berhasil dikirim ke Spreadsheet.";
+      } catch (err) {
+        submitMsg.className = "msg err";
+        submitMsg.textContent = "Gagal mengirim data: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
